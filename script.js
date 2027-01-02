@@ -456,7 +456,7 @@ async function sendByEmail(data) {
         _captcha: "false",
       }),
     }),
-    10000,
+    20000,
   )
   const result = await response.json().catch(() => ({}))
   if (!response.ok || String(result.success) !== "true") {
@@ -482,8 +482,16 @@ contactForm.querySelectorAll(".field").forEach((field) => {
   input.addEventListener("input", () => field.classList.contains("invalid") && validateField(field))
 })
 
+// If sending fails, a ready-written email so the visitor doesn't have to type it again
+function emailDraftLink(data) {
+  const lines = Object.entries(data).filter(([, v]) => v).map(([k, v]) => `${k === "email" ? "Email" : k}: ${v}`)
+  const subject = `New enquiry from ${data["First name"]} ${data["Last name"] || ""}`.trim()
+  return `mailto:hey@lemind.design?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(lines.join("\r\n"))}`
+}
+
 contactForm.addEventListener("submit", async (event) => {
   event.preventDefault()
+  if (submitBtn.classList.contains("is-sending")) return // already on its way
   formStatus.textContent = ""
 
   const fields = [...contactForm.querySelectorAll(".field")]
@@ -505,6 +513,7 @@ contactForm.addEventListener("submit", async (event) => {
   try {
     outcome = await sendByEmail(data)
   } catch (emailError) {
+    console.warn("Contact form:", emailError.message) // the mail service's own reason
     try {
       outcome = await saveToDatabase(data)
     } catch {
@@ -518,8 +527,8 @@ contactForm.addEventListener("submit", async (event) => {
   if (!outcome) {
     formStatus.innerHTML = ""
     formStatus.append(
-      "Sorry, your message couldn’t be sent right now. Please try again, or email us at ",
-      el("strong", { text: "hey@lemind.design" }),
+      "Sorry, your message couldn’t be sent right now. Please try again, or ",
+      el("a", { href: emailDraftLink(data), text: "send it by email instead" }),
       ".",
     )
     return
