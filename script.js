@@ -422,13 +422,13 @@ function watchReveals(page) {
 
 
 // ---------- Contact form ----------
-// Every enquiry goes to FORM_TO with a copy to FORM_CC.
-// With Web3Forms keys (one per inbox, see web3forms.com) messages are sent straight
-// from the page. Without keys, or if the service fails, the visitor's own email app
-// opens with the message already written and addressed.
+// Messages are sent straight from the page by Web3Forms (web3forms.com) to the inbox
+// each key was created for; add a second key to copy another inbox. If the service
+// fails, the visitor's own email app opens with the message already written,
+// addressed to FORM_TO with FORM_CC in copy.
 const FORM_TO = "hey@lemind.design"
 const FORM_CC = "ajesh2002@gmail.com"
-const FORM_KEYS = [] // access keys: [key for FORM_TO, key for FORM_CC]
+const FORM_KEYS = ["249c2b2a-6ba8-4d46-87ad-93d8ffd1756a"] // one key per inbox; made to be public
 const FORM_ENDPOINT = "https://api.web3forms.com/submit"
 
 const contactForm = document.getElementById("contact-form")
