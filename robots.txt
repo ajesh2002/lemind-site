@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://ajesh2002.github.io/lemind-site/sitemap.xml
+Sitemap: https://www.lemind.design/sitemap.xml

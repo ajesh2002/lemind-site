@@ -9,13 +9,13 @@ const asset = (name) => `assets/${name}`
 const projects = [
   { title: "Life Fitness", link: "#case-life-fitness", description: "Fitness beyond limits—a brand built on a bolt", tags: ["Branding", "Identity", "Colour System"], image: "work-lifefitness.webp", tone: "#395c58" },
   { title: "Simply Tokenized", link: "#case-simply", description: "Revolutionize your corporate finance with Tokenization", tags: ["UI UX", "Web App", "Design System"], image: "work-simply.webp", tone: "#00b5cb" },
-  { title: "Akay", description: "Taste nature through technology", tags: ["UI UX", "Web Design"], image: "work-akay.webp", tone: "#c9d0d8" },
+  { title: "Akay", description: "Taste nature through technology", tags: ["UI UX", "Web Design"], image: "work-akay.webp", focus: "right", tone: "#c9d0d8" },
   { title: "Sanjeevini Wellness", description: "Streamline your lifestyle with expertise", tags: ["UI UX", "Web Design", "Web App"], image: "work-sanjeevini.webp", tone: "#727ba9" },
   { title: "Sanjeevini Life Care Village", description: "Wholeness in wellness, across web and mobile", tags: ["UI UX", "Web Design", "Mobile", "Branding"], image: "work-sanjeevini-site.webp", tone: "#91c7b3", wide: true },
   { title: "FreshKart", description: "Groceries delivered in minutes, not hours", tags: ["UI UX", "Mobile App", "eCommerce"], image: "work-grocery.webp", tone: "#2b0a78" },
   { title: "Ascension Team", description: "Connecting Airline Crew Teams", tags: ["UI UX", "Mobile App", "Product Design"], image: "work-ascension.webp", tone: "#4a5cc8" },
   { title: "Wiideman Consulting", description: "SEO Consulting, Training, Strategy & Procurement", tags: ["UI UX", "Web Design", "SEO"], image: "work-wiideman.webp", tone: "#ffffff" },
-  { title: "Donica IFE", description: "Inflight entertainment product", tags: ["UI UX", "IFE System", "Product Design"], image: "work-donica.webp", tone: "#1e3a6b" },
+  { title: "Donica IFE", description: "Inflight entertainment product", tags: ["UI UX", "IFE System", "Product Design"], image: "work-donica.webp", focus: "corner", tone: "#1e3a6b" },
   { title: "More work, soon", description: "New ideas are always taking shape.", tags: ["UI UX", "Web Design", "Strategy"], tone: "#3b0a9e" },
 ]
 
@@ -90,6 +90,7 @@ function projectCard(project, index, { offsets = true } = {}) {
       el("img", {
         src: asset(project.image),
         alt: `${project.title} project presentation`,
+        class: project.focus ? `focus-${project.focus}` : "", // keeps the client's logo inside the crop
         loading: "lazy",
         "data-parallax": "0.06",
         "data-parallax-max": "36",
@@ -293,8 +294,9 @@ function updateHeader() {
 
   const travel = Math.max(hero.offsetHeight - 100, 1)
   const progress = Math.min(Math.max(window.scrollY / travel, 0), 1)
-  const fullLogoWidth = window.innerWidth * 0.94
-  const compactScale = Math.min(0.38, 190 / fullLogoWidth)
+  // settled logo width stays the same whatever size the big logo starts at
+  const compactWidth = Math.min(window.innerWidth * 0.94 * 0.38, 190)
+  const compactScale = compactWidth / (header.querySelector(".header-mark").offsetWidth || window.innerWidth * 0.94)
   const logoScale = 1 - progress * (1 - compactScale)
 
   header.style.setProperty("--header-progress", progress)
@@ -1157,22 +1159,38 @@ window.addEventListener("pageshow", (event) => {
 const intro = document.getElementById("intro")
 const landingOnHome = !window.location.hash || window.location.hash === "#top"
 
+// The intro plays once per visit (browser tab session), not on every homepage load
+const INTRO_KEY = "lemind-intro-seen"
+function introSeen() {
+  try { return sessionStorage.getItem(INTRO_KEY) === "1" } catch { return false }
+}
+
 // Home page, first visit: the logo writes itself in the middle of the screen,
 // then grows and flies to the big header logo while the hero slides in.
+// A click, tap, scroll or key press skips straight to the page.
 async function runIntro() {
   const html = document.documentElement
   html.classList.add("intro-running")
+  try { sessionStorage.setItem(INTRO_KEY, "1") } catch {}
+  const skipEvents = ["click", "wheel", "touchmove", "keydown"]
+  let skipped = false
+  let skip
+  const skipRequest = new Promise((resolve) => { skip = () => { skipped = true; resolve() } })
+  skipEvents.forEach((name) => window.addEventListener(name, skip, { passive: true }))
   // the intro covers the page, so the page's own rise-in isn't needed (and would stall)
   document.body.classList.remove("page-entering")
   curtain.className = "page-curtain" // the panel is not used for this
   resetHomeToTop()
 
-  await Promise.all([Promise.race([document.fonts.ready, wait(1500)]), wait(1950)]) // writing time
+  await Promise.race([
+    Promise.all([Promise.race([document.fonts.ready, wait(1500)]), wait(1950)]), // writing time
+    skipRequest,
+  ])
 
   // Fly the intro logo to the real header logo by animating its actual size and
   // position (not a scale transform), so the vector logo is redrawn crisp every frame
   const logo = intro.querySelector(".intro-logo")
-  resetHomeToTop() // make sure the header logo is in its starting place before measuring
+  if (!skipped) resetHomeToTop() // make sure the header logo is in its starting place before measuring
   const to = document.querySelector(".header-mark img").getBoundingClientRect()
   logo.style.transition = [
     "left 1100ms cubic-bezier(0.7, 0, 0.2, 1)",
@@ -1184,7 +1202,8 @@ async function runIntro() {
   logo.style.width = `${to.width}px`
   intro.classList.add("is-moving")
 
-  await wait(1120)
+  if (!skipped) await Promise.race([wait(1120), skipRequest])
+  skipEvents.forEach((name) => window.removeEventListener(name, skip))
   // hand over to the real logo (same place, same size: swap instantly), then the hero slides in
   html.classList.add("intro-handover")
   html.classList.remove("intro-running")
@@ -1195,8 +1214,14 @@ async function runIntro() {
   playEntrance()
 }
 
-if (intro && landingOnHome && !reduceMotion) {
+if (intro && landingOnHome && !reduceMotion && !introSeen()) {
   runIntro()
+} else if (intro && landingOnHome && !reduceMotion) {
+  // Home again in the same visit: no intro and no curtain, straight to the page
+  intro.remove()
+  document.body.classList.remove("page-entering")
+  curtain.className = "page-curtain"
+  Promise.race([document.fonts.ready, wait(600)]).then(playEntrance)
 } else {
   intro?.remove()
   // Other pages / deep links: lift the curtain once fonts are ready

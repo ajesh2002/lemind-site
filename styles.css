@@ -4392,7 +4392,7 @@ footer.site-footer .footer-logo {
 }
 
 .footer-contacts span {
-  color: #8a8a8d;
+  color: #66666a;
   font-size: 15px;
 }
 
@@ -8203,3 +8203,26 @@ html.intro-handover #menu-toggle {
 
   .card-view { display: none; }
 }
+
+/* Phones: the big logo stops short of the menu button instead of running under it */
+@media (max-width: 600px) {
+  :root { --logo-w: calc(96vw - var(--menu-btn-right) - var(--menu-btn) - 12px); }
+
+  .studio-label,
+  .hero .studio-label { right: calc(100vw - var(--logo-left) - var(--logo-w)); }
+}
+
+/* Project covers whose client logo sits near an edge: keep it inside the crop */
+.project-image img.focus-corner {
+  top: 0;
+  height: 100%;
+  translate: none; /* logo is right at the bottom edge, so this cover stays still */
+  object-position: right center;
+}
+
+@media (max-width: 600px) {
+  .project-image img.focus-right { object-position: right center; }
+}
+
+/* the intro takes the click that skips it, so nothing underneath is pressed by accident */
+.intro { pointer-events: auto; }
