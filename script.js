@@ -120,8 +120,10 @@ function projectCard(project, index, { offsets = true } = {}) {
     card.classList.add("has-case")
     card.append(el("a", { class: "card-link", href: project.link, "aria-label": `View ${project.title} case study` }))
     image.append(el("span", { class: "card-view", text: "View case study →" }))
+    // Always visible (not only on hover), so phones show which projects open
+    info.append(el("span", { class: "card-cta", "aria-hidden": "true", text: "View case study" }))
   } else {
-    // Other case studies are on the way: show a "Coming soon" tag when hovering the image
+    // Other case studies are on the way: show a "Coming soon" tag (on hover, or always on touch screens)
     image.append(el("span", { class: "card-soon", text: "Coming soon" }))
   }
   return card

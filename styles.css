@@ -1683,6 +1683,7 @@ footer {
 .hero-intro .hero-orb,
 .hero-intro .studio-label,
 .hero-intro h1,
+.hero-intro .hero-cta,
 .hero-intro .hero-notes {
   opacity: 0;
   transform: translateY(40px);
@@ -1693,12 +1694,14 @@ footer {
 
 .hero-intro .hero-orb { transform: scale(0.85); transition-delay: 100ms; }
 .hero-intro h1 { transition-delay: 250ms; }
+.hero-intro .hero-cta { transition-delay: 350ms; }
 .hero-intro .studio-label { transition-delay: 400ms; }
 .hero-intro .hero-notes { transition-delay: 550ms; }
 
 .page-ready .hero-intro .hero-orb,
 .page-ready .hero-intro .studio-label,
 .page-ready .hero-intro h1,
+.page-ready .hero-intro .hero-cta,
 .page-ready .hero-intro .hero-notes {
   opacity: 1;
   transform: none;
@@ -1755,6 +1758,7 @@ footer {
   .hero-intro .hero-orb,
   .hero-intro .studio-label,
   .hero-intro h1,
+  .hero-intro .hero-cta,
   .hero-intro .hero-notes,
   .project-info,
   .project-info .tags span {
@@ -6286,6 +6290,7 @@ html.intro-running #menu-toggle {
 
 /* the rest of the hero slides in a little further for the first visit */
 html.intro-done .hero-intro h1,
+html.intro-done .hero-intro .hero-cta,
 html.intro-done .hero-intro .studio-label,
 html.intro-done .hero-intro .hero-notes {
   transition-duration: 1100ms, 1200ms;
@@ -8145,4 +8150,56 @@ html.intro-handover #menu-toggle {
 
 @media (prefers-reduced-motion: reduce) {
   .lead-art svg { transition: none; }
+}
+
+/* Home hero: contact button under the headline, lined up with the headline's left edge */
+.hero-cta {
+  position: relative;
+  z-index: 1;
+  align-self: flex-end;
+  width: min(42vw, 600px);
+  margin: 32px 6% 0 0;
+}
+
+@media (max-width: 900px) {
+  .hero-cta { width: min(72%, 520px); }
+}
+
+@media (max-width: 600px) {
+  .hero-cta {
+    order: 1;
+    align-self: stretch;
+    width: auto;
+    margin: 22px 4vw 0;
+  }
+
+  /* the spheres run up behind the button, so it doesn't shrink them or cut their glow */
+  .hero-orb { margin-top: -74px; }
+}
+
+/* Work cards: a visible way in for projects that open */
+.card-cta {
+  display: inline-block;
+  margin-top: 20px;
+  padding-bottom: 4px;
+  border-bottom: 1px solid currentColor;
+  color: var(--green);
+  font-size: 16px;
+  font-weight: 500;
+}
+
+/* Touch screens have no hover, so the status tag is always shown, clear of the artwork's centre */
+@media (hover: none) {
+  .card-soon,
+  .project-card:hover .card-soon {
+    top: auto;
+    bottom: 16px;
+    left: 16px;
+    padding: 8px 14px;
+    opacity: 1;
+    transform: none;
+    transition: none;
+  }
+
+  .card-view { display: none; }
 }
