@@ -8237,3 +8237,16 @@ html.intro-handover #menu-toggle {
 
 /* "Your message is ready" isn't an error, so it isn't red */
 .form-status.is-ready { color: var(--green); }
+
+/* Hero notes ("Cash or Equity"): large and bright enough to read */
+.hero-notes { font-size: 18px; line-height: 1.35; }
+.hero-notes p { color: rgba(255, 255, 255, 0.9); }
+
+@media (max-width: 600px) {
+  .hero-notes { font-size: 15px; }
+}
+
+/* smallest phones: stay on two lines, clear of the button */
+@media (max-width: 374px) {
+  .hero-notes { font-size: 13px; gap: 16px; }
+}
