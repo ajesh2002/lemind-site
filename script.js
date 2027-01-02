@@ -422,10 +422,14 @@ function watchReveals(page) {
 
 
 // ---------- Contact form ----------
-// Submissions are emailed via FormSubmit (https://formsubmit.co), which needs no
-// account. The first submission sends a one-time activation email to this address.
-const FORM_EMAIL = "ajesh2002@gmail.com"
-const FORM_ENDPOINT = `https://formsubmit.co/ajax/${FORM_EMAIL}`
+// Every enquiry goes to FORM_TO with a copy to FORM_CC.
+// With Web3Forms keys (one per inbox, see web3forms.com) messages are sent straight
+// from the page. Without keys, or if the service fails, the visitor's own email app
+// opens with the message already written and addressed.
+const FORM_TO = "hey@lemind.design"
+const FORM_CC = "ajesh2002@gmail.com"
+const FORM_KEYS = [] // access keys: [key for FORM_TO, key for FORM_CC]
+const FORM_ENDPOINT = "https://api.web3forms.com/submit"
 
 const contactForm = document.getElementById("contact-form")
 const formStatus = document.getElementById("form-status")
@@ -443,37 +447,31 @@ function withTimeout(promise, ms) {
   return Promise.race([promise, wait(ms).then(() => { throw new Error("timeout") })])
 }
 
-// 1) Email through FormSubmit. Works on any normal web host.
-async function sendByEmail(data) {
+async function sendWithKey(key, data) {
+  const { email, ...rest } = data
   const response = await withTimeout(
     fetch(FORM_ENDPOINT, {
       method: "POST",
       headers: { "Content-Type": "application/json", Accept: "application/json" },
       body: JSON.stringify({
-        ...data,
-        _subject: `New Lemind enquiry from ${data["First name"]} ${data["Last name"] || ""}`.trim(),
-        _template: "table",
-        _captcha: "false",
+        access_key: key,
+        subject: enquirySubject(data),
+        from_name: "Lemind website",
+        email, // replies go to the visitor
+        ...rest,
       }),
     }),
     20000,
   )
   const result = await response.json().catch(() => ({}))
-  if (!response.ok || String(result.success) !== "true") {
-    throw new Error(result.message || "Email service error")
-  }
-  return "emailed"
+  if (!response.ok || result.success !== true) throw new Error(result.message || "Email service error")
 }
 
-// 2) Fallback inside the claude.ai preview (where outside requests are blocked):
-//    save the message privately in the artifact's database.
-async function saveToDatabase(data) {
-  if (!window.claude?.use) throw new Error("No database available")
-  const db = await Promise.race([window.claude.use("db"), wait(10000).then(() => null)])
-  if (!db) throw new Error("No database available")
-  const id = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
-  await db.doc(`messages/${id}`).set({ ...data, to: FORM_EMAIL, submittedAt: new Date().toISOString() })
-  return "saved"
+// Sent if at least one inbox received it; a failed copy is only logged
+async function sendFromPage(data) {
+  const results = await Promise.allSettled(FORM_KEYS.map((key) => sendWithKey(key, data)))
+  results.forEach((r) => r.status === "rejected" && console.warn("Contact form:", r.reason.message))
+  return results.some((r) => r.status === "fulfilled")
 }
 
 contactForm.querySelectorAll(".field").forEach((field) => {
@@ -482,11 +480,17 @@ contactForm.querySelectorAll(".field").forEach((field) => {
   input.addEventListener("input", () => field.classList.contains("invalid") && validateField(field))
 })
 
-// If sending fails, a ready-written email so the visitor doesn't have to type it again
+function enquirySubject(data) {
+  return `New Lemind enquiry from ${data["First name"]} ${data["Last name"] || ""}`.trim()
+}
+
+// A ready-written email to the studio, with the copy address already in CC
 function emailDraftLink(data) {
-  const lines = Object.entries(data).filter(([, v]) => v).map(([k, v]) => `${k === "email" ? "Email" : k}: ${v}`)
-  const subject = `New enquiry from ${data["First name"]} ${data["Last name"] || ""}`.trim()
-  return `mailto:hey@lemind.design?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(lines.join("\r\n"))}`
+  const body = Object.entries(data)
+    .filter(([, v]) => v)
+    .map(([k, v]) => `${k === "email" ? "Email" : k}: ${v.replace(/\r?\n/g, "\r\n")}`)
+    .join("\r\n")
+  return `mailto:${FORM_TO}?cc=${FORM_CC}&subject=${encodeURIComponent(enquirySubject(data))}&body=${encodeURIComponent(body)}`
 }
 
 contactForm.addEventListener("submit", async (event) => {
@@ -506,38 +510,32 @@ contactForm.addEventListener("submit", async (event) => {
   formData.delete("_honey")
   const data = Object.fromEntries([...formData].map(([k, v]) => [k, String(v).trim()]))
 
-  submitBtn.classList.add("is-sending")
-  submitBtn.querySelector(".submit-text").textContent = "Sending…"
-
-  let outcome = null
-  try {
-    outcome = await sendByEmail(data)
-  } catch (emailError) {
-    console.warn("Contact form:", emailError.message) // the mail service's own reason
-    try {
-      outcome = await saveToDatabase(data)
-    } catch {
-      outcome = null
-    }
+  let sent = false
+  if (FORM_KEYS.length) {
+    submitBtn.classList.add("is-sending")
+    submitBtn.querySelector(".submit-text").textContent = "Sending…"
+    sent = await sendFromPage(data)
+    submitBtn.classList.remove("is-sending")
+    submitBtn.querySelector(".submit-text").textContent = "Send message"
   }
 
-  submitBtn.classList.remove("is-sending")
-  submitBtn.querySelector(".submit-text").textContent = "Send message"
-
-  if (!outcome) {
-    formStatus.innerHTML = ""
-    formStatus.append(
-      "Sorry, your message couldn’t be sent right now. Please try again, or ",
-      el("a", { href: emailDraftLink(data), text: "send it by email instead" }),
+  if (!sent) {
+    // Keep what they typed: the message only reaches us once they press send in their email app
+    const draft = emailDraftLink(data)
+    formStatus.classList.add("is-ready")
+    formStatus.replaceChildren(
+      "Your message is ready in your email app. Press send there to reach us. Nothing opened? ",
+      el("a", { href: draft, text: "Open the email" }),
+      " or write to ",
+      el("a", { href: `mailto:${FORM_TO}`, text: FORM_TO }),
       ".",
     )
+    window.location.href = draft
     return
   }
 
   const name = data["First name"]
   document.getElementById("thanks-name").textContent = name ? `Thank you, ${name}!` : "Thank you!"
-  document.getElementById("thanks-note").textContent =
-    outcome === "saved" ? "Preview mode: your message was saved securely for the Lemind team." : ""
   contactForm.reset()
   fields.forEach((f) => f.classList.remove("invalid"))
   window.location.hash = "#thank-you"
